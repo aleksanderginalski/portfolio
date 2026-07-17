@@ -1,3 +1,13 @@
+<!-- JEZYK: EN jest domyslny, PL na klikniecie (Aleksander, 2026-07-17).
+     `data-l` na <html> jest JEDYNYM przelacznikiem: CSS chowa po nim caly drugi jezyk.
+     Wartosc jest ustawiana inline PRZED <body> (skrypt tuz pod </style>), bo gdyby czekala na
+     koniec parsowania, czytelnik zobaczylby mignac oba jezyki naraz.
+
+     BEZ <!doctype html> i to jest decyzja, nie przeoczenie. Strona renderuje sie w quirks mode,
+     zostala tak opublikowana i tak dziala. Doprowadzenie doctype zmienia tryb renderowania CALEJ
+     strony przy zmianie, ktora dotyczy tylko jezyka - to osobna zmiana na osobny raz, z obejrzeniem
+     layoutu. Nie doklejaj go "przy okazji". -->
+<html lang="en" data-l="en">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <!-- NOINDEX i to jest decyzja, nie ostroznosc (Aleksander, 2026-07-17, przy publikacji na
@@ -8,8 +18,12 @@
      a e-mail raz zaindeksowany zostaje tam na lata.
      Zdejmujesz to swiadomie, jesli kiedys portfolio ma pracowac jako wizytowka w Google. -->
 <meta name="robots" content="noindex, nofollow">
-<title>Aleksander Ginalski - portfolio: co buduję z AI</title>
-<meta name="description" content="Portfolio inżynierskie: systemy multi-agentowe, governance agentów, aplikacje z AI. Sześć działających produktów, z liczbami.">
+<!-- <title> i description NIE moga byc dwujezyczne przez DOM - to nie sa elementy do pokazania,
+     tylko tekst czytany przez zakladke i przez to, co czyta linka. Zrodlem jest EN; skrypt na dole
+     podmienia tytul na PL przy przelaczeniu. Description zostaje po angielsku na stale: strona jest
+     noindex, wiec czyta ja tylko podglad linku, a ten i tak nie zna wyboru czytelnika. -->
+<title>Aleksander Ginalski - portfolio: what I build with AI</title>
+<meta name="description" content="Engineering portfolio: multi-agent systems, agent governance, AI-powered applications. Six working products, with numbers.">
 
 <style>
   :root{
@@ -46,6 +60,47 @@
     font-size:.86em;background:var(--ink-3);border:1px solid var(--line);
     padding:.1em .4em;border-radius:4px;color:#cfd6e4;
   }
+
+  /* ---------- PRZELACZNIK JEZYKA ----------
+     Regula chowa TYLKO jezyk nieaktywny. Element pokazywany nie dostaje zadnej wlasnej deklaracji
+     `display` - i to jest cala sztuczka: gdyby ja dostal (np. `display:revert`), nadpisalby to, co
+     ustawia mu jego wlasna klasa, i `.stat b{display:block}` zamienioby sie z powrotem w inline.
+     Chowamy, nigdy nie pokazujemy.
+
+     `!important` jest tu potrzebny, nie ozdobny: chowany element bywa celem selektora z wyzsza
+     specyficznoscia (`.trip-cell b`, `.mtx-row`) albo ma display w atrybucie `style` - a atrybut
+     wygrywa z kazda regula arkusza. Bez `!important` drugi jezyk wyswietlilby sie w kilku miejscach
+     naraz z pierwszym, i to wlasnie w tych, ktore najtrudniej zauwazyc.
+
+     Przelacznikiem jest klasa `.i18n`, a nie samo `lang`. To nie jest ozdoba: regula oparta o goly
+     [lang] chowa KAZDY element z tym atrybutem - w tym przyciski EN/PL tego przelacznika (przycisk
+     PL znikalby przy angielskim, czyli jezyka nie dalo by sie zmienic) i kazdy przyszly polski
+     cytat wtracony w angielski akapit. `lang` zostaje na elementach, bo niesie znaczenie dla
+     czytnikow ekranu i sprawdzania pisowni; o pokazywaniu decyduje `.i18n`.                       */
+  html[data-l="en"] .i18n[lang="pl"]{display:none !important}
+  html[data-l="pl"] .i18n[lang="en"]{display:none !important}
+
+  .lang{
+    position:fixed;top:16px;right:16px;z-index:50;
+    display:flex;gap:2px;padding:3px;
+    background:rgba(11,14,20,.82);border:1px solid var(--line);border-radius:999px;
+    backdrop-filter:blur(6px);
+  }
+  .lang button{
+    font:inherit;font-size:12px;font-weight:700;letter-spacing:.08em;
+    padding:5px 12px;border-radius:999px;cursor:pointer;
+    background:transparent;border:0;color:var(--txt-faint);
+    transition:color .15s,background .15s;
+  }
+  .lang button:hover{color:var(--txt)}
+  /* Aktywny jezyk jest zaznaczony przez `data-l` na <html>, a nie przez klase dokladana skryptem:
+     jedno zrodlo prawdy o stanie. Skrypt przestawia jeden atrybut, reszta wynika z CSS.          */
+  html[data-l="en"] .lang button[value="en"],
+  html[data-l="pl"] .lang button[value="pl"]{background:var(--amber);color:#1a1205}
+  .lang button:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+
+  /* Na papierze przelacznik nie ma sensu - drukuje sie ten jezyk, ktory czytelnik wybral. */
+  @media print{ .lang{display:none} }
 
   /* ---------- HERO ---------- */
   .hero{
@@ -492,11 +547,59 @@
   }
 </style>
 
+<script>
+/* Ten skrypt stoi TUTAJ, nad trescia, i to jest jego jedyne poprawne miejsce: ustawia `data-l`
+   zanim przegladarka narysuje pierwszy element. Przeniesiony na dol strony (do reszty skryptow)
+   nadal by dzialal - ale czytelnik z zapisanym PL zobaczylby najpierw blysk angielskiego.
+
+   EN jest domyslny SWIADOMIE i bez wykrywania jezyka przegladarki (decyzja Aleksandra, 2026-07-17):
+   ten link idzie do konkretnej osoby i on ma wiedziec, co ta osoba zobaczy. Autodetekcja czyni
+   z tego loterie zalezna od ustawien cudzej przegladarki.                                        */
+(function () {
+  try {
+    var s = localStorage.getItem('ag-lang');
+    if (s === 'pl' || s === 'en') document.documentElement.setAttribute('data-l', s);
+  } catch (e) { /* localStorage bywa zablokowany (tryb prywatny, polityka ciasteczek) - wtedy
+                   po prostu zostaje EN z atrybutu w <html>. Brak pamieci nie moze wywrocic strony. */ }
+})();
+</script>
+
+<!-- Przyciski celowo BEZ klasy `.i18n` - to one przelaczaja jezyk, wiec musza byc widoczne w obu.
+     "EN"/"PL" to kody jezykow, nie tekst do tlumaczenia.                                          -->
+<nav class="lang" aria-label="Language / Język">
+  <button type="button" value="en" aria-pressed="true">EN</button>
+  <button type="button" value="pl" aria-pressed="false">PL</button>
+</nav>
+
 <div class="hero">
   <div class="wrap">
-    <div class="eyebrow">Portfolio · aktualizacja 2026-07-17</div>
-    <h1>Buduję systemy z AI. Potem sprawdzam, czy nadal robią to, co obiecują.</h1>
-    <p class="lede">
+    <div class="eyebrow i18n" lang="en">Portfolio · updated 2026-07-17</div>
+    <div class="eyebrow i18n" lang="pl">Portfolio · aktualizacja 2026-07-17</div>
+
+    <!-- "WHETHER", nie "that", i to jest ten sam falsz, ktory po polsku wycinano tu piec razy
+         (patrz komentarz przy "Governance i niezawodnosc agentow"). "I check THAT they still do"
+         twierdzi WYNIK, ktory przyrzad juz zwrocil. "whether" to PYTANIE, ktore przyrzad zadaje -
+         i tylko to jest prawda. Angielski ulatwia ten blad, bo "that" brzmi mocniej i lepiej sie
+         czyta. Nie poprawiaj tego na "that". -->
+    <h1 class="i18n" lang="en">I build systems with AI. Then I check whether they still do what they promise.</h1>
+    <h1 class="i18n" lang="pl">Buduję systemy z AI. Potem sprawdzam, czy nadal robią to, co obiecują.</h1>
+
+    <p class="lede i18n" lang="en">
+      I have been a trainer for 11 years and a <strong>Scrum Master / Agile Coach</strong> for eight.
+      I build my own multi-agent systems.
+      <strong>These are working products, not demos.</strong> A mobile app in which the model never
+      sees anyone's name: privacy solved in the architecture, not in the terms of service. A tool that
+      runs a new product's kickoff from an idea to a finished repository with a backlog. Five
+      <!-- BEZ twierdzenia o DEPLOYMENCIE - identycznie jak w wersji PL obok. "covering", nie
+           "running": README Toolkitu mowi "Internal MVP" i "Replace before any deployment with real
+           participant data", czyli zadnego deploymentu nie bylo. Nie zamieniaj tego na "used for"
+           ani na czas terazniejszy o dzialaniu na zywo. -->
+      microservices covering the whole training cycle - from sign-up to certificate.
+      A production line on which those trainings are made - from the client brief to a finished
+      presentation and facilitation cards. And an instrument that measures whether agent systems
+      still do exactly what their documentation promises.
+    </p>
+    <p class="lede i18n" lang="pl">
       Jestem trenerem od 11 lat i <strong>Scrum Masterem / Agile Coachem</strong> od ośmiu.
       Buduję własne systemy multi-agentowe.
       <strong>To są działające produkty, nie dema.</strong> Aplikacja mobilna, w której model nigdy nie
@@ -514,7 +617,17 @@
       który mierzy, czy systemy agentowe nadal robią dokładnie to, co obiecuje ich dokumentacja.
     </p>
 
-    <div class="stats">
+    <!-- Caly blok .stats jest zdublowany, a nie same podpisy - bo LICZBY tez sa inne: polskie
+         "1 062" (spacja nierozdzielajaca) to po angielsku "1,062" (przecinek). Podmiana samego
+         podpisu zostawilaby angielskiemu czytelnikowi polski zapis liczby. Wartosci musza zostac
+         te same co do jednego: to sa te same fakty, nie dwie rozne deklaracje. -->
+    <div class="stats i18n" lang="en">
+      <div class="stat"><b>89 → 0</b><span>rule debt in my training factory's repository; a ratchet stops it coming back</span></div>
+      <div class="stat"><b>1,062+</b><span>tests in Friendsheet alone</span></div>
+      <div class="stat"><b>943 h</b><span>of training delivered · 1,989 participants · 2016-2026</span></div>
+      <div class="stat"><b>178</b><span>training sessions · 96 events · 11 years</span></div>
+    </div>
+    <div class="stats i18n" lang="pl">
       <div class="stat"><b>89 → 0</b><span>dług reguł w repozytorium mojej fabryki szkoleń; zapadka nie pozwala mu wrócić</span></div>
       <div class="stat"><b>1&nbsp;062+</b><span>testów w samym Friendsheet</span></div>
       <div class="stat"><b>943 h</b><span>przeszkolone · 1&nbsp;989 uczestników · 2016-2026</span></div>
@@ -526,7 +639,15 @@
 <!-- ============ WĄTKI ============ -->
 <section>
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head i18n" lang="en">
+      <span class="sec-num">01 - HOW I WORK</span>
+      <h2>Four threads that run through all of it</h2>
+      <p>
+        This is not six independent hobbies. It is one way of working, applied six times,
+        and every time proven on something that actually runs.
+      </p>
+    </div>
+    <div class="sec-head i18n" lang="pl">
       <span class="sec-num">01 - JAK PRACUJĘ</span>
       <h2>Cztery wątki, które przewijają się przez wszystko</h2>
       <p>
@@ -535,7 +656,56 @@
       </p>
     </div>
 
-    <div class="threads">
+    <div class="threads i18n" lang="en">
+      <div class="thread">
+        <h3>Multi-agent orchestration</h3>
+        <p>
+          Every project has its own team of agents with separated roles and hard handovers:
+          8 agents, 8+2, router+3. This is not "I asked a chatbot", it is a pipeline with gates in
+          which every stage has an owner, an entry condition, and a moment where a human decides.
+        </p>
+      </div>
+
+      <div class="thread">
+        <h3>Documentation as system state</h3>
+        <p>
+          A vault (Obsidian) as the single source of truth: numbered folders, frontmatter, ADRs,
+          traceability RF → US → Epic. The decision lives in <code>.md</code>, everything else is
+          regenerated. That is Scrum Master thinking, not developer thinking.
+        </p>
+      </div>
+
+      <div class="thread">
+        <h3>A connected ecosystem</h3>
+        <p>
+          The app exports data into the vault, the vault feeds the next product, and that one feeds
+          back into the app. I build coherent, connected systems - not separate islands that happen
+          to look good in a screenshot.
+        </p>
+      </div>
+
+      <div class="thread lead">
+        <span class="tag">Differentiator</span>
+        <h3>Agent governance and reliability</h3>
+        <p>
+          <!-- TA SAMA MINA CO PO POLSKU, a po angielsku latwiejsza do nadepniecia. NIE pisz tu
+               "I prove THAT it still works" ani "a month later" ani "I have a sensor on it":
+                 - "that" zamienia pytanie w wynik (patrz h1 tej strony),
+                 - przyrzad ma CZTERY DNI, nie miesiac - jedyna miesieczna liczba w projekcie to
+                   "78 martwych referencji przetrwalo 34 dni zielonego CI", czyli czas trwania
+                   KATASTROFY, nie dowod niezawodnosci,
+                 - "on it" / "on all of it" odbudowuje zasieg bez granic jako zaimek.
+               Po polsku wyciento to piec razy w pieciu roznych formach. -->
+          I do not only build agent systems. <strong style="color:var(--txt)">I measure whether they
+          still do what their documentation declares</strong>, and I built an instrument that checks
+          it mechanically - not by opinion.
+          Every AI expert will show you what they built. <strong style="color:var(--txt)">I show you
+          whether it still works.</strong>
+        </p>
+      </div>
+    </div>
+
+    <div class="threads i18n" lang="pl">
       <div class="thread">
         <h3>Orkiestracja multi-agentowa</h3>
         <p>
@@ -590,7 +760,15 @@
 <!-- ============ PROJEKTY ============ -->
 <section>
   <div class="wrap">
-    <div class="sec-head">
+    <div class="sec-head i18n" lang="en">
+      <span class="sec-num">02 - PROJECTS</span>
+      <h2>What I have built</h2>
+      <p>
+        The order is not chronological. First comes the one that best shows what makes me different:
+        I build agent systems and I can prove they still do what they promise.
+      </p>
+    </div>
+    <div class="sec-head i18n" lang="pl">
       <span class="sec-num">02 - PROJEKTY</span>
       <h2>Co zbudowałem</h2>
       <p>
@@ -602,13 +780,39 @@
     <!-- ---------- 1. GOVERNANCE ---------- -->
     <article class="proj">
       <div class="proj-cover cover-governance">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">01 · Agent governance and reliability · 2026</div>
+          <h3>The missing compiler for agent instructions</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">01 · Governance i niezawodność agentów · 2026</div>
           <h3>Brakujący kompilator dla instrukcji agentowych</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <p class="what i18n" lang="en">
+          <!-- BEZ zasiegu przy PRZYRZADZIE - patrz dlugi komentarz w wersji PL ponizej. Po angielsku
+               kusi, zeby napisac "Built across an ecosystem of eight repositories and wired into CI" -
+               to jest DOKLADNIE ten sam falsz: podmiotem jest przyrzad, wiec zdanie przypisuje SENSOROWI
+               zasieg AUDYTU. Osemka nalezy do audytu i stoi prawdziwie nizej ("8 of 13"). -->
+          An instrument that mechanically proves an agent system's rules and gates really do load and
+          really do work. Wired into CI.
+          <strong style="color:var(--txt)">This is a rubric and a tool you can apply to someone else's
+          organisation</strong> - not a slide, an instrument.
+        </p>
+
+        <blockquote class="pull i18n" lang="en">
+          Agent systems fail <strong>silently</strong>. When a rule file disappears, the agent does not
+          shout: it simply stops applying it, still confident and still error-free, and from the outside
+          there is no way to tell that apart from correct work. No exception, no red build.
+          <strong>Code has had compilers for fifty years. Agent instructions have nothing.
+          <!-- BEZ klauzuli czestotliwosci i BEZ zasiegu - jak po polsku. NIE dopisuj "on every PR"
+               ani "across every repo": wyzwalaczem jest PUSH, nie PR, a sensor nie stoi we wszystkich
+               zaudytowanych repozytoriach. Kropka po "into CI". -->
+          I built the missing compiler</strong> and wired it into CI.
+        </blockquote>
+
+        <p class="what i18n" lang="pl">
           <!-- BEZ zasiegu przy PRZYRZADZIE. Bylo: "Zbudowany na ekosystemie osmiu repozytoriow i wpiety
                w CI" - podmiotem jest przyrzad, wiec zdanie przypisywalo SENSOROWI zasieg AUDYTU. Osemka
                nalezy do audytu (projects-talking-points.md:370: "8 repos audited - 4 CI sensors green
@@ -621,7 +825,7 @@
           organizacji</strong> - nie slajd, tylko przyrząd.
         </p>
 
-        <blockquote class="pull">
+        <blockquote class="pull i18n" lang="pl">
           Systemy agentowe zawodzą <strong>po cichu</strong>. Kiedy znika plik z regułą, agent nie krzyczy:
           po prostu przestaje ją stosować, dalej pewnie i bez błędu, a z zewnątrz nie da się tego odróżnić
           od poprawnej pracy. Żadnego wyjątku, żadnego czerwonego builda.
@@ -635,7 +839,42 @@
           Zbudowałem brakujący kompilator</strong> i wpiąłem go w CI.
         </blockquote>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>What it detects</h4>
+            <ul>
+              <li><b>Rules that do not work, though the whole organisation believes they do.</b>
+                  In the audited ecosystem <b>8 of 13</b> were not loading into the agent's session.
+                  Without a sensor there is no way to notice: the agent keeps working and sounds
+                  exactly as confident.</li>
+              <li><b>Documentation that describes a different system.</b> A config file listed
+                  <b>18 agents</b>, of which <b>0 existed in that repository</b> - so the agents were
+                  being briefed about someone else's company.</li>
+              <li><b>Gates that let everything through.</b> <b>78 dead references</b> survived
+                  <b>34 days of green CI</b>, among them a quality critic's write lane and a VETO gate.
+                  A gate pointing at a file that does not exist passes silently, and nobody knows
+                  whether it approved or was never asked at all.</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>What the organisation gets</h4>
+            <ul>
+              <li><b>A maturity scale</b> for enforcement mechanisms - <b>a rubric you can apply to any
+                  organisation</b>, not only to mine (diagram below). Naming the <b>PHANTOM</b> level is
+                  half the work: until it has a name, nobody looks for it.</li>
+              <li><b><code>linkcheck.py</code>: zero dependencies, zero LLM.</b> “It collects paths and
+                  checks they exist. No interpretation.” An AI-based sensor could hallucinate that all
+                  is well. This one <b>cannot</b>, and that is its entire value.</li>
+              <li><b>A debt ratchet:</b> existing debt is frozen and does not redden the build,
+                  <b>new</b> debt reddens it immediately. The reason stated up front: “a red build
+                  nobody knows how to turn green gets switched off within a week”. Result:
+                  <b>debt 89 → 0</b>, and the check suite has grown by a sixth one since. The ratchet
+                  keeps the debt from coming back.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>Co wykrywa</h4>
             <ul>
@@ -668,13 +907,26 @@
           </div>
         </div>
 
+        <!-- DIAGRAMY: dublujemy TEKST W SRODKU, nigdy calego `.dgm`. Kopia calego bloku dawalaby
+             DRUGI element z tym samym `id` (HTML na to nie pozwala, a `getElementById` zwraca wtedy
+             pierwszy trafiony) i druga, ukryta kopie animacji, ktora IntersectionObserver i tak by
+             podpial. Struktura, id i skrypt zostaja nietkniete - zmienia sie tylko warstwa slow. -->
         <div class="dgm" id="dgm-maturity">
           <div class="dgm-head">
-            <span class="dgm-title">Skala dojrzałości · gdzie naprawdę jest Wasz mechanizm kontroli</span>
-            <button class="dgm-replay" type="button" title="Odtwórz animację od nowa"
-                    aria-label="Odtwórz animację od nowa">↻</button>
+            <span class="dgm-title i18n" lang="en">Maturity scale · where your control mechanism really stands</span>
+            <span class="dgm-title i18n" lang="pl">Skala dojrzałości · gdzie naprawdę jest Wasz mechanizm kontroli</span>
+            <!-- title/aria-label to ATRYBUTY - nie da sie ich schowac CSS-em, wiec nie moga byc
+                 dwoma elementami. Skrypt na dole przepisuje je z data-* przy przelaczeniu jezyka. -->
+            <button class="dgm-replay" type="button"
+                    data-t-en="Replay the animation" data-t-pl="Odtwórz animację od nowa"
+                    title="Replay the animation" aria-label="Replay the animation">↻</button>
           </div>
-          <p class="dgm-sub">
+          <p class="dgm-sub i18n" lang="en">
+            Five levels any rule can sit at: in code, in a process, in an agent system.
+            <b>The fourth and the fifth can be measured. The second is invisible - and it is the one
+            that decides.</b>
+          </p>
+          <p class="dgm-sub i18n" lang="pl">
             Pięć poziomów, na których może stać każda reguła: w kodzie, w procesie, w systemie agentowym.
             <b>Czwarty i piąty da się zmierzyć. Drugi jest niewidzialny - i to on decyduje.</b>
           </p>
@@ -682,33 +934,42 @@
           <div class="rungs">
             <div class="rung" style="--h:12%;--i:0">
               <div class="rung-col"><div class="rung-bar"></div></div>
+              <!-- NAZWY POZIOMOW zostaja w obu jezykach. To nie jest niedorobka tlumaczenia: to sa
+                   nazwy wlasne z jego rubryki, ktore padaja tak samo na polskiej i angielskiej
+                   rozmowie. "PHANTOM" przetlumaczony na "WIDMO" przestaje byc ta sama nazwa. -->
               <div class="rung-lab"><b>ABSENT</b>
-                <span>Reguły nie ma i wszyscy o tym wiedzą.</span></div>
+                <span class="i18n" lang="en">The rule is not there, and everybody knows it.</span>
+                <span class="i18n" lang="pl">Reguły nie ma i wszyscy o tym wiedzą.</span></div>
             </div>
 
             <div class="rung is-phantom" style="--h:32%;--i:1">
               <div class="rung-col"><div class="rung-bar"></div></div>
               <div class="rung-lab"><b>PHANTOM</b>
-                <span>Reguła jest opisana, ludzie w nią wierzą, i nie robi nic.</span>
-                <span class="rung-flag">↑ Tego poziomu nikt nie mierzy. Z zewnątrz wygląda jak ENFORCED.</span></div>
+                <span class="i18n" lang="en">The rule is written down, people believe in it, and it does nothing.</span>
+                <span class="i18n" lang="pl">Reguła jest opisana, ludzie w nią wierzą, i nie robi nic.</span>
+                <span class="rung-flag i18n" lang="en">↑ Nobody measures this level. From the outside it looks like ENFORCED.</span>
+                <span class="rung-flag i18n" lang="pl">↑ Tego poziomu nikt nie mierzy. Z zewnątrz wygląda jak ENFORCED.</span></div>
             </div>
 
             <div class="rung" style="--h:54%;--i:2">
               <div class="rung-col"><div class="rung-bar"></div></div>
               <div class="rung-lab"><b>MANUAL</b>
-                <span>Ktoś sprawdza ręcznie, kiedy pamięta.</span></div>
+                <span class="i18n" lang="en">Someone checks by hand, when they remember.</span>
+                <span class="i18n" lang="pl">Ktoś sprawdza ręcznie, kiedy pamięta.</span></div>
             </div>
 
             <div class="rung" style="--h:78%;--i:3">
               <div class="rung-col"><div class="rung-bar"></div></div>
               <div class="rung-lab"><b>ENFORCED</b>
-                <span>Sprawdza maszyna, przy każdej zmianie, i umie powiedzieć „nie".</span></div>
+                <span class="i18n" lang="en">A machine checks it, on every change, and can say “no”.</span>
+                <span class="i18n" lang="pl">Sprawdza maszyna, przy każdej zmianie, i umie powiedzieć „nie".</span></div>
             </div>
 
             <div class="rung" style="--h:100%;--i:4">
               <div class="rung-col"><div class="rung-bar"></div></div>
               <div class="rung-lab"><b>SELF-HEALING</b>
-                <span>System łapie to, co przeszło przez człowieka, i sam się naprawia.</span></div>
+                <span class="i18n" lang="en">The system catches what got past the human, and repairs itself.</span>
+                <span class="i18n" lang="pl">System łapie to, co przeszło przez człowieka, i sam się naprawia.</span></div>
             </div>
           </div>
         </div>
@@ -722,9 +983,13 @@
                i znalazl jedenascie rzeczy. Te sie nie zestarzeja.
                "caly ekosystem" wyciety takze dlatego, ze to slowo wedrowalo: dwa chipy dalej stalo
                "4 sensory CI", a zasieg audytu przyklejony do sensora byl blokiem w trzech recenzjach. -->
-          <span class="chip">audyt 8 repozytoriów</span><span class="chip">11 findings (6 CRITICAL)</span>
-          <span class="chip">sensory CI pilnujące, czy reguły się ładują</span>
-          <span class="chip">naprawa mergowana w ustalonej kolejności</span>
+          <span class="chip i18n" lang="en">8-repository audit</span>
+          <span class="chip i18n" lang="pl">audyt 8 repozytoriów</span>
+          <span class="chip">11 findings (6 CRITICAL)</span>
+          <span class="chip i18n" lang="en">CI sensors checking whether rules load</span>
+          <span class="chip i18n" lang="pl">sensory CI pilnujące, czy reguły się ładują</span>
+          <span class="chip i18n" lang="en">repair merged in a fixed order</span>
+          <span class="chip i18n" lang="pl">naprawa mergowana w ustalonej kolejności</span>
           <span class="chip">Python</span><span class="chip">GitHub Actions</span>
         </div>
 
@@ -734,19 +999,36 @@
     <!-- ---------- 2. FRIENDSHEET ---------- -->
     <article class="proj">
       <div class="proj-cover cover-friendsheet">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">02 · Mobile app with an AI assistant</div>
+          <h3>Friendsheet - the AI that never sees anyone's name</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">02 · Aplikacja mobilna z asystentem AI</div>
           <h3>Friendsheet - AI, która nie widzi niczyjego nazwiska</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <p class="what i18n" lang="en">
+          A Flutter/Android app for keeping friendships alive, with a built-in AI assistant
+          (“Buddy”) and relationship analytics. Built from scratch, with full OpenAI integration -
+          <strong style="color:var(--txt)">and with privacy written into the architecture, not into the
+          terms of service.</strong>
+        </p>
+        <p class="what i18n" lang="pl">
           Aplikacja Flutter/Android do pielęgnowania relacji ze znajomymi, z wbudowanym asystentem AI
           („Buddy") i analityką relacji. Zbudowana od zera, z pełną integracją OpenAI -
           <strong style="color:var(--txt)">i z prywatnością wpisaną w architekturę, a nie w regulamin.</strong>
         </p>
 
-        <blockquote class="pull">
+        <blockquote class="pull i18n" lang="en">
+          Before anything reaches OpenAI, <strong>real names are swapped on the device</strong>
+          for <code>Friend_A</code>, <code>Friend_B</code>… - with a reverse map that restores the
+          answer once it comes back. The model has never seen a single name. This is exactly the
+          question every company afraid of leaking its data into a model asks - except that here the
+          answer is in the code.
+        </blockquote>
+        <blockquote class="pull i18n" lang="pl">
           Zanim cokolwiek poleci do OpenAI, <strong>prawdziwe imiona są podmieniane na urządzeniu</strong>
           na <code>Friend_A</code>, <code>Friend_B</code>… - z mapą odwrotną, która odtwarza odpowiedź
           już po powrocie. Model nigdy nie zobaczył ani jednego nazwiska. To jest dokładnie to pytanie,
@@ -756,53 +1038,115 @@
 
         <div class="dgm" id="dgm-friendsheet">
           <div class="dgm-head">
-            <span class="dgm-title">Pseudonimizacja w obie strony · co przekracza granicę, a co zostaje</span>
-            <button class="dgm-replay" type="button" title="Odtwórz animację od nowa"
-                    aria-label="Odtwórz animację od nowa">↻</button>
+            <span class="dgm-title i18n" lang="en">Pseudonymisation, both ways · what crosses the boundary and what stays</span>
+            <span class="dgm-title i18n" lang="pl">Pseudonimizacja w obie strony · co przekracza granicę, a co zostaje</span>
+            <button class="dgm-replay" type="button"
+                    data-t-en="Replay the animation" data-t-pl="Odtwórz animację od nowa"
+                    title="Replay the animation" aria-label="Replay the animation">↻</button>
           </div>
-          <p class="dgm-sub">
+          <p class="dgm-sub i18n" lang="en">
+            It is easy to promise that “the model does not see your data”. It is harder to make the
+            <b>answer still useful</b>. Here is the whole trip: out to the model and back.
+          </p>
+          <p class="dgm-sub i18n" lang="pl">
             Łatwo obiecać, że „model nie widzi danych". Trudniej sprawić, żeby <b>odpowiedź nadal
             była użyteczna</b>. Tu jest cała podróż: w stronę modelu i z powrotem.
           </p>
 
           <div class="trip">
+            <!-- KOMOREK NIE DUBLUJEMY, tylko ich zawartosc. `.trip` jest gridem ustawianym przez
+                 `--i`: dolozenie drugiego kompletu komorek (nawet ukrytych) rozjezdza numeracje
+                 i uklad. Imiona (Anna, Marek, Zosia) i zetony zostaja - to dane, nie tekst. -->
             <div class="trip-cell" style="--i:1">
               <b>Anna · Marek · Zosia</b>
-              <span>Prawdziwe imiona. Nigdy nie przekraczają granicy.</span>
+              <span class="i18n" lang="en">Real names. They never cross the boundary.</span>
+              <span class="i18n" lang="pl">Prawdziwe imiona. Nigdy nie przekraczają granicy.</span>
             </div>
             <div class="trip-arr" style="--i:2" aria-hidden="true">→</div>
             <div class="trip-cell is-token" style="--i:3">
               <b>Friend_A · Friend_B · Friend_C</b>
-              <span>Podmiana <b style="display:inline">na urządzeniu</b>, przed wywołaniem modelu.</span>
+              <span class="i18n" lang="en">Swapped <b style="display:inline">on the device</b>, before the model is called.</span>
+              <span class="i18n" lang="pl">Podmiana <b style="display:inline">na urządzeniu</b>, przed wywołaniem modelu.</span>
             </div>
 
-            <div class="trip-mem" style="--i:4" aria-hidden="true"><span>granica</span></div>
+            <div class="trip-mem" style="--i:4" aria-hidden="true">
+              <span class="i18n" lang="en">boundary</span>
+              <span class="i18n" lang="pl">granica</span>
+            </div>
 
             <div class="trip-cell is-model" style="--i:5">
               <span class="glyph" aria-hidden="true">🧠</span>
               <b>OpenAI</b>
-              <span>Widzi wyłącznie żetony. Odpowiada w żetonach. Nie zobaczył ani jednego nazwiska.</span>
+              <span class="i18n" lang="en">Sees tokens and nothing else. Answers in tokens. Has never seen a single name.</span>
+              <span class="i18n" lang="pl">Widzi wyłącznie żetony. Odpowiada w żetonach. Nie zobaczył ani jednego nazwiska.</span>
             </div>
 
             <div class="trip-cell" style="--i:8">
-              <b>„Dawno nie widziałeś się z Anną"</b>
-              <span>Mapa odwrotna przywraca imię. <b style="display:inline">Mapa nigdy nie opuściła
+              <b class="i18n" lang="en">“You have not seen Anna in a while”</b>
+              <b class="i18n" lang="pl">„Dawno nie widziałeś się z Anną"</b>
+              <span class="i18n" lang="en">The reverse map restores the name. <b style="display:inline">The map never left
+                the device.</b></span>
+              <span class="i18n" lang="pl">Mapa odwrotna przywraca imię. <b style="display:inline">Mapa nigdy nie opuściła
                 urządzenia.</b></span>
             </div>
             <div class="trip-arr" style="--i:7" aria-hidden="true">←</div>
             <div class="trip-cell is-token" style="--i:6">
-              <b>„Dawno nie widziałeś się z Friend_A"</b>
-              <span>Odpowiedź wraca taka, jaka wyszła: w żetonach.</span>
+              <b class="i18n" lang="en">“You have not seen Friend_A in a while”</b>
+              <b class="i18n" lang="pl">„Dawno nie widziałeś się z Friend_A"</b>
+              <span class="i18n" lang="en">The answer comes back the way it went out: in tokens.</span>
+              <span class="i18n" lang="pl">Odpowiedź wraca taka, jaka wyszła: w żetonach.</span>
             </div>
           </div>
 
-          <p class="trip-foot">
+          <p class="trip-foot i18n" lang="en">
+            Privacy costs no usefulness here: the user reads a sentence about Anna, and the model
+            never knew Anna. That is architecture, not terms of service.
+          </p>
+          <p class="trip-foot i18n" lang="pl">
             Prywatność nie kosztuje tu użyteczności: użytkownik czyta zdanie o Annie, a model
             nigdy nie poznał Anny. To jest architektura, nie regulamin.
           </p>
         </div>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>🤖 AI in the product</h4>
+            <ul>
+              <li><b>On-device pseudonymisation</b> before every model call, with a reverse map</li>
+              <li><b>A constrained write path</b> (<code>BuddyWriteService</code>) - the assistant can
+                  <b>only append a note</b>, it can never touch another field. Permissions, not promises.</li>
+              <li><b>BYOK</b> - the user brings their own key; the key lives in the Android Keystore</li>
+              <li><b>Guardrails in the system prompt:</b> refuses to reveal its instructions, blocks
+                  DELETE, gives no medical or legal advice</li>
+              <li><b>SSE streaming</b> (<code>openai_dart</code>) with live UI updates</li>
+              <li>Relationship engine: detecting neglected friends, Relationship Strength Score 0-100</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>⚙️ Engineering</h4>
+            <ul>
+              <li><b>1,062+ tests</b> (mockito, fake_cloud_firestore), PR-only workflow</li>
+              <li>Clean Architecture, Firebase (Auth + Firestore + Security Rules)</li>
+              <li><b>Offline-first:</b> Hive cache + write queue + connectivity banner</li>
+              <li>Google Calendar API (REST, token refresh on 401)</li>
+              <li>P2P data sharing: 6-character token, 24 h TTL, conflict resolution</li>
+              <li>Localised into ~16 languages</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>📋 How it was built</h4>
+            <ul>
+              <li><b>8 Claude Code agents</b>: <code>/pm</code> → <code>/planning</code> →
+                  <code>/dev</code> → <code>/qa</code> → <code>/docs</code>, plus
+                  <code>/discover</code>, <code>/debug</code>, <code>/retro</code></li>
+              <li><code>CLAUDE.md</code> as the single source of truth - 500+ lines of architectural conventions</li>
+              <li>Backlog: <b>8 epics → 132+ user stories</b> with AC and story points, roadmap M1-M8</li>
+              <li>Conventional Commits, a 300-line-per-file limit, a CHANGELOG per build</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>🤖 AI w produkcie</h4>
             <ul>
@@ -851,19 +1195,33 @@
     <!-- ---------- 3. NPG ---------- -->
     <article class="proj">
       <div class="proj-cover cover-npg">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">03 · Agent tool</div>
+          <h3>New-Product-Guide - a product kickoff run by agents</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">03 · Narzędzie agentowe</div>
           <h3>New-Product-Guide - kickoff produktu prowadzony przez agenty</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <p class="what i18n" lang="en">
+          A tool that runs a new product's opening session - from an idea to a configured repository
+          with agents, a vault and a backlog.
+          <strong style="color:var(--txt)">This is my Scrum Master work, turned into a system.</strong>
+        </p>
+        <p class="what i18n" lang="pl">
           Narzędzie, które prowadzi sesję startową nowego produktu - od pomysłu do skonfigurowanego
           repozytorium z agentami, vaultem i backlogiem.
           <strong style="color:var(--txt)">To jest moja robota Scrum Mastera, zamieniona w system.</strong>
         </p>
 
-        <blockquote class="pull">
+        <blockquote class="pull i18n" lang="en">
+          The session ends with <strong>a backlog and a repo configuration - never with application
+          code</strong>. That is a deliberate constraint, not a gap. A tool that spits out code at the
+          kickoff steals decisions the team has not made yet.
+        </blockquote>
+        <blockquote class="pull i18n" lang="pl">
           Sesja kończy się <strong>backlogiem i konfiguracją repo - nigdy kodem aplikacji</strong>.
           To jest świadome ograniczenie, nie brak. Narzędzie, które wypluje kod na kickoffie, ukradnie
           zespołowi decyzje, których jeszcze nie podjął.
@@ -871,17 +1229,74 @@
 
         <div class="dgm" id="dgm-npg">
           <div class="dgm-head">
-            <span class="dgm-title">Dwa tory · nowy produkt i produkt, który już żyje</span>
-            <button class="dgm-replay" type="button" title="Odtwórz animację od nowa"
-                    aria-label="Odtwórz animację od nowa">↻</button>
+            <span class="dgm-title i18n" lang="en">Two tracks · a new product, and a product that is already alive</span>
+            <span class="dgm-title i18n" lang="pl">Dwa tory · nowy produkt i produkt, który już żyje</span>
+            <button class="dgm-replay" type="button"
+                    data-t-en="Replay the animation" data-t-pl="Odtwórz animację od nowa"
+                    title="Replay the animation" aria-label="Replay the animation">↻</button>
           </div>
-          <p class="dgm-sub">
+          <p class="dgm-sub i18n" lang="en">
+            Two different entry points, the same principle: <b>phase N+1 does not start until a human
+            has approved N</b>. The 🚦 gate is drawn between the agents, because that is exactly where
+            the human stands.
+          </p>
+          <p class="dgm-sub i18n" lang="pl">
             Dwa różne wejścia, ta sama zasada: <b>faza N+1 nie startuje, dopóki człowiek nie
             zatwierdzi N</b>. Bramka 🚦 jest narysowana między agentami, bo dokładnie tam stoi
             człowiek.
           </p>
 
-          <div class="lanes">
+          <!-- Tu dublujemy CALE `.lanes`, w odroznieniu od `.trip` wyzej - i to jest bezpieczne,
+               bo `--i` steruje tu wylacznie opoznieniem animacji, a nie pozycja w gridzie.
+               Nazwy agentow (npg-discover itd.) sa identyfikatorami z repo i zostaja w obu jezykach. -->
+          <div class="lanes i18n" lang="en">
+            <div class="lane">
+              <div class="lane-head" style="--i:1">
+                <span class="lane-tag">Track 1 · a new product</span>
+                <span class="lane-from">Input: an idea on a sheet of paper</span>
+              </div>
+              <div class="chain">
+                <span class="node" style="--i:2"><b>kickoff</b><i>router - reads the session state
+                  and routes to the right phase</i></span>
+                <span class="gate" style="--i:3" aria-hidden="true">🚦</span>
+                <span class="node" style="--i:4"><b>npg-discover</b><i>profiles the person, discovers
+                  the product: Lean Canvas, value proposition, MoSCoW</i></span>
+                <span class="gate" style="--i:5" aria-hidden="true">🚦</span>
+                <span class="node" style="--i:6"><b>npg-architect</b><i>6 meta-decisions; hands
+                  security over to <code>security-advisor</code></i></span>
+                <span class="gate" style="--i:7" aria-hidden="true">🚦</span>
+                <span class="node" style="--i:8"><b>npg-materializer</b><i>writes the repository
+                  to disk</i></span>
+                <span class="out" style="--i:9">Vault + agents + backlog.
+                  <b style="display:block;font-weight:400;color:var(--txt-faint);margin-top:4px">
+                  Never application code.</b></span>
+              </div>
+            </div>
+
+            <div class="lane">
+              <div class="lane-head" style="--i:10">
+                <span class="lane-tag">Track 2 · a product that is already alive</span>
+                <span class="lane-from">Input: an existing system and its documentation</span>
+              </div>
+              <div class="chain">
+                <span class="node" style="--i:11"><b>npg-recon</b><i>reads the system - and lists the
+                  load-bearing facts, in order to <b style="display:inline">ask the human whether they
+                  are still true</b></i></span>
+                <span class="gate" style="--i:12" aria-hidden="true">🚦</span>
+                <span class="branch">
+                  <span class="node" style="--i:13"><b>npg-audit</b><i>measures the system against
+                    the maturity rubric</i></span>
+                  <span class="node" style="--i:14"><b>npg-evolve</b><i>builds out the missing
+                    capability</i></span>
+                </span>
+                <span class="node" style="--i:15"><b>npg-linkcheck</b><i>sensor: dead references,
+                  phantom rules, orphans</i></span>
+                <span class="out" style="--i:16">Findings and repair - in the same vault.</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="lanes i18n" lang="pl">
             <div class="lane">
               <div class="lane-head" style="--i:1">
                 <span class="lane-tag">Tor 1 · nowy produkt</span>
@@ -928,13 +1343,51 @@
             </div>
           </div>
 
-          <p class="lane-foot">
+          <p class="lane-foot i18n" lang="en">
+            None of these agents commits anything on its own - <code>git-autonomy-boundary</code> is
+            a boundary, not a suggestion. The tool prepares and checks; the human decides.
+          </p>
+          <p class="lane-foot i18n" lang="pl">
             Żaden z tych agentów nie robi commita sam — <code>git-autonomy-boundary</code> jest
             granicą, nie sugestią. Narzędzie przygotowuje i sprawdza; decyzję podejmuje człowiek.
           </p>
         </div>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>🤖 Agent architecture</h4>
+            <ul>
+              <li>Router + 3 agents: <code>kickoff</code> → <code>npg-discover</code> →
+                  <code>npg-architect</code> → <code>npg-materializer</code></li>
+              <li><b>Gate matrix:</b> phase N+1 starts only once N has been approved - by a human</li>
+              <li><code>npg-discover</code> profiles the person (4 axes) and discovers the product:
+                  Business Model Canvas / Lean Canvas, Value Proposition, assumption mapping, MoSCoW</li>
+              <li><code>npg-architect</code> runs 6 meta-decisions and delegates to
+                  <code>security-advisor</code> (maturity stage → ASVS level)</li>
+              <li>A knowledge base of 8 files + 12 materialisation templates</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>📋 The rules that hold it</h4>
+            <ul>
+              <li><b><code>git-autonomy-boundary</code></b> - no agent makes a commit on its own.
+                  A boundary, not a suggestion.</li>
+              <li><b>The vault as the source of truth</b>, resumable across sessions
+                  (<code>SESSION_STATE.md</code>, a brief with per-section status)</li>
+              <li><b>“Grow-as-you-go”:</b> a folder appears only when a trigger fires - a living map
+                  of documents</li>
+              <li>Deterministic context loading: <code>CLAUDE.md</code> loads rules from
+                  <code>@.claude/rules/</code> - <b>this is exactly the mechanism whose silent failure
+                  project 01 is about</b></li>
+              <li>Convention: the conversation in Polish, the artifacts in English, <b>the human always
+                  makes the decision</b></li>
+              <li>The backlog also covers non-code work (legal, costs, the visual layer), tagged
+                  <code>deferred-until:</code></li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>🤖 Architektura agentowa</h4>
             <ul>
@@ -976,26 +1429,76 @@
     <!-- ---------- 4. TOOLKIT ---------- -->
     <article class="proj">
       <div class="proj-cover cover-toolkit">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">04 · Systems engineering · 5 microservices</div>
+          <h3>Training Management Toolkit</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">04 · Inżynieria systemowa · 5 mikroserwisów</div>
           <h3>Training Management Toolkit</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <!-- "IS MEANT TO REPLACE", nie "replaces". Polskie "ma zastapic" to ZAMIAR i tak ma zostac:
+             README Toolkitu mowi "Internal MVP" i "Replace before any deployment with real
+             participant data" - zadnego wdrozenia nie bylo. Angielskie "replaces" (albo "is used
+             to run trainings") zamienia plan w fakt jednym slowem i nikt tego nie zauwazy.
+             To ta sama mina, co w lede na gorze strony. -->
+        <p class="what i18n" lang="en">
+          A microservice system for running trainings at the education foundation where I am
+          Chief Training Officer: registration → live quiz → certificates. It is meant to replace
+          Airtable + Kahoot + Canva with a single system.
+        </p>
+        <p class="what i18n" lang="pl">
           System mikroserwisowy do prowadzenia szkoleń w fundacji edukacyjnej, w której jestem
           Chief Training Officer: rejestracja → quiz na żywo → certyfikaty. Ma zastąpić
           Airtable + Kahoot + Canva jednym systemem.
         </p>
 
-        <blockquote class="pull">
+        <blockquote class="pull i18n" lang="en">
+          <strong>This is a project without AI - and that is exactly why it is here.</strong> It answers
+          a different question: whether there is <strong>real engineering</strong> behind me beyond the
+          prompts - with CI, a quality gate, observability, load tests and GDPR wired into the
+          architecture.
+          A portfolio in which every single project is “about AI” is a portfolio that is stretching.
+        </blockquote>
+        <blockquote class="pull i18n" lang="pl">
           <strong>To jest projekt bez AI - i dlatego tu jest.</strong> Odpowiada na inne pytanie:
           czy poza promptami stoi za mną <strong>realna inżynieria</strong> - z CI, bramką jakości,
           obserwowalnością, testami obciążeniowymi i RODO wpiętym w architekturę.
           Portfolio, w którym każdy projekt jest „o AI", jest portfolio naciąganym.
         </blockquote>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>⚙️ Architecture</h4>
+            <ul>
+              <li><b>5 independent FastAPI microservices</b> (Python): trainings, participants,
+                  ignite, certificates, gdpr</li>
+              <li>PostgreSQL <b>schema-per-service</b>, Redis (pub/sub + WebSocket fan-out + cache)</li>
+              <li>Caddy as an edge proxy with bearer auth, Gotenberg for HTML→PDF</li>
+              <li><b>Real-time WebSocket:</b> p95 &lt;500 ms, 100 concurrent participants,
+                  idempotent submissions, resilient to reconnects</li>
+              <li>Frontend: Next.js 16 + TS strict + Tailwind 4 + shadcn/ui, Vitest + Playwright</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>🔒 Quality and compliance</h4>
+            <ul>
+              <li><b>CI/CD on GitHub Actions</b>, a matrix per service: ruff, mypy, bandit,
+                  alembic round-trip, pytest - with a <b>SonarCloud gate</b>, a secret guard
+                  and a Docker build smoke test</li>
+              <li><b>Observability:</b> OpenTelemetry → Grafana Cloud; load tests
+                  (36 simulated participants, measured throughput)</li>
+              <li><b>GDPR:</b> cascading data deletion (HMAC-signed, cross-service),
+                  an append-only audit log with a lint defending the invariant</li>
+              <li><b>10+ accepted ADRs</b> and a Requirement Framework (RF-001..035+),
+                  enforcing traceability from every decision back to a requirement</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>⚙️ Architektura</h4>
             <ul>
@@ -1036,20 +1539,56 @@
     <!-- ---------- 5. GRA CO-OP ---------- -->
     <article class="proj">
       <div class="proj-cover cover-game">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">05 · The sharpest test of an agent architecture</div>
+          <h3>A co-op city builder inspired by Discworld</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">05 · Najostrzejszy test architektury agentowej</div>
           <h3>Kooperacyjny city-builder inspirowany Światem Dysku</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <p class="what i18n" lang="en">
+          An isometric co-op game for two players, inspired by Discworld.
+          <strong style="color:var(--txt)">Yes, it is a game</strong> - and it is here because it is the
+          hardest test of an agent architecture I have found: a game has a simulation, and a simulation
+          does not forgive anything left unsaid in the documentation. If the agents hold consistency
+          here, they will hold it anywhere.
+        </p>
+        <p class="what i18n" lang="pl">
           Izometryczna gra kooperacyjna dla dwóch graczy, inspirowana Światem Dysku.
           <strong style="color:var(--txt)">Tak, to gra</strong> - i jest tutaj, bo to najtwardszy test
           architektury agentowej, jaki znalazłem: gra ma symulację, a symulacja nie wybacza
           niedopowiedzeń w dokumentacji. Jeśli agenty utrzymają spójność tutaj, utrzymają ją wszędzie.
         </p>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>🤖 Agents</h4>
+            <ul>
+              <li><b>8 Claude Code agents + 2 conditional subagents</b>
+                  (<code>/quest-writer</code>, <code>/asset-pipeline</code> - they fire only when needed)</li>
+              <li>Two working modes: <b>Daily</b> (the full US → PR flow) and <b>Strategic</b> (discovery)</li>
+              <li><b>Blocking handovers:</b> <code>/qa</code> blocks the merge if the vault has drifted
+                  from the code. A trigger table maps every code change to the specific document to update.</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>⚙️ Technically</h4>
+            <ul>
+              <li><b>Godot 4 + statically typed GDScript</b>, a 3-layer architecture
+                  (presentation / simulation / data as <code>.tres</code> resources)</li>
+              <li>Systems: pathfinding (AStarGrid2D), production, needs (a tick every 30 s),
+                  quest graph, transport FSM, road network (Bresenham)</li>
+              <li><b>GUT tests: 256+ cases</b>, headless runner, Conventional Commits, PRs only</li>
+              <li><b>Dynamic split-screen</b> (SubViewport, a tween that joins and splits the screen)</li>
+              <li>Status: M1 prototype, ~22 US closed</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>🤖 Agenty</h4>
             <ul>
@@ -1084,20 +1623,37 @@
     <!-- ---------- 6. CAMPUS-FORGE ---------- -->
     <article class="proj">
       <div class="proj-cover cover-forge">
-        <div class="ctitle">
+        <div class="ctitle i18n" lang="en">
+          <div class="kicker">06 · Training factory</div>
+          <h3>CAMPUS-Forge - my training design process, turned into a production line</h3>
+        </div>
+        <div class="ctitle i18n" lang="pl">
           <div class="kicker">06 · Fabryka szkoleń</div>
           <h3>CAMPUS-Forge - mój proces projektowania szkoleń, zamieniony w linię</h3>
         </div>
       </div>
       <div class="proj-body">
-        <p class="what">
+        <p class="what i18n" lang="en">
+          The line a training is built on: from analysing the client's needs, through Bloom objectives
+          and 4MAT cycles, to a finished presentation and facilitation cards.
+          <strong style="color:var(--txt)">This is my own training design process, encoded into a system -
+          not a process invented by a tool and stuck onto me.</strong>
+        </p>
+        <p class="what i18n" lang="pl">
           Linia, na której powstaje szkolenie: od analizy potrzeb klienta, przez cele Blooma i cykle
           4MAT, po gotową prezentację i karty moderacyjne.
           <strong style="color:var(--txt)">To jest mój własny proces projektowania szkoleń, zakodowany
           w system - a nie proces wymyślony przez narzędzie i przyklejony do mnie.</strong>
         </p>
 
-        <blockquote class="pull">
+        <blockquote class="pull i18n" lang="en">
+          No agent approves anything here on its own. A specialist finishes a phase, presents the trainer
+          with a done/not-done checklist and <strong>asks for the status to be changed</strong>. The rule
+          says why, in as many words: <strong>an agent approving your decisions by itself is an
+          anti-pattern</strong>. It can prepare the material and check it - but the trainer carries the
+          responsibility for the training, so it is the trainer who flips every status.
+        </blockquote>
+        <blockquote class="pull i18n" lang="pl">
           Żaden agent nie zatwierdza tu niczego sam. Specjalista kończy fazę, przedstawia trenerowi
           checklistę zrobione/niezrobione i <strong>prosi o zmianę statusu</strong>. Reguła mówi wprost,
           dlaczego: <strong>agent samodzielnie zatwierdzający Twoje decyzje to anty-pattern</strong>.
@@ -1107,11 +1663,18 @@
 
         <div class="dgm" id="dgm-forge">
           <div class="dgm-head">
-            <span class="dgm-title">Kto tworzy, kto czyta, kto nie ma prawa dotknąć</span>
-            <button class="dgm-replay" type="button" title="Odtwórz animację od nowa"
-                    aria-label="Odtwórz animację od nowa">↻</button>
+            <span class="dgm-title i18n" lang="en">Who creates, who reads, who has no right to touch</span>
+            <span class="dgm-title i18n" lang="pl">Kto tworzy, kto czyta, kto nie ma prawa dotknąć</span>
+            <button class="dgm-replay" type="button"
+                    data-t-en="Replay the animation" data-t-pl="Odtwórz animację od nowa"
+                    title="Replay the animation" aria-label="Replay the animation">↻</button>
           </div>
-          <p class="dgm-sub">
+          <p class="dgm-sub i18n" lang="en">
+            Every specialist writes <b>exactly one artifact</b> and reads the ones written before it.
+            Everything else is read-only to it. This is not a polite request in a prompt:
+            <b>violating this matrix is an automatic ground for a VETO</b>.
+          </p>
+          <p class="dgm-sub i18n" lang="pl">
             Każdy specjalista pisze <b>dokładnie jeden artefakt</b> i czyta te, które powstały przed
             nim. Cała reszta jest dla niego tylko do odczytu. To nie jest prośba w promptcie:
             <b>naruszenie tej macierzy jest automatycznym powodem do VETO</b>.
@@ -1131,7 +1694,7 @@
               <div class="mtx-h">deck</div>
 
               <div class="mtx-row" style="--i:1">
-                <div class="mtx-r"><code>/forge-pm</code><i>router sesji</i></div>
+                <div class="mtx-r"><code>/forge-pm</code><i class="i18n" lang="en">session router</i><i class="i18n" lang="pl">router sesji</i></div>
                 <div class="mtx-c is-w">✎</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
@@ -1139,64 +1702,66 @@
                 <div class="mtx-c is-r">👁</div>
               </div>
               <div class="mtx-row" style="--i:2">
-                <div class="mtx-r"><code>/forge-needs-analysis</code><i>analiza potrzeb</i></div>
+                <div class="mtx-r"><code>/forge-needs-analysis</code><i class="i18n" lang="en">needs analysis</i><i class="i18n" lang="pl">analiza potrzeb</i></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-w">✎</div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:3">
-                <div class="mtx-r"><code>/forge-content</code><i>wybór treści</i></div>
+                <div class="mtx-r"><code>/forge-content</code><i class="i18n" lang="en">content selection</i><i class="i18n" lang="pl">wybór treści</i></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-w">✎</div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:4">
-                <div class="mtx-r"><code>/forge-bloom</code><i>cele szkoleniowe</i></div>
+                <div class="mtx-r"><code>/forge-bloom</code><i class="i18n" lang="en">learning objectives</i><i class="i18n" lang="pl">cele szkoleniowe</i></div>
                 <div class="mtx-c"></div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-w">✎</div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:5">
-                <div class="mtx-r"><code>/forge-proposal</code><i>propozycja dla klienta</i></div>
+                <div class="mtx-r"><code>/forge-proposal</code><i class="i18n" lang="en">client proposal</i><i class="i18n" lang="pl">propozycja dla klienta</i></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-w">✎</div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:6">
-                <div class="mtx-r"><code>/forge-4mat-hl</code><i>cykle 4MAT</i></div>
+                <div class="mtx-r"><code>/forge-4mat-hl</code><i class="i18n" lang="en">4MAT cycles</i><i class="i18n" lang="pl">cykle 4MAT</i></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c"></div>
                 <div class="mtx-c is-w">✎</div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:7">
-                <div class="mtx-r"><code>/forge-4mat-ll</code><i>+ 6 specjalistów od bloków</i></div>
+                <div class="mtx-r"><code>/forge-4mat-ll</code><i class="i18n" lang="en">+ 6 block specialists</i><i class="i18n" lang="pl">+ 6 specjalistów od bloków</i></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-w">✎</div>
                 <div class="mtx-c"></div><div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:8">
-                <div class="mtx-r"><code>/forge-theme</code><i>motyw przewodni</i></div>
+                <div class="mtx-r"><code>/forge-theme</code><i class="i18n" lang="en">the through-line theme</i><i class="i18n" lang="pl">motyw przewodni</i></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
-                <div class="mtx-c is-x" title="Jedyny wyjątek: wymaga pieczątki w pliku">⚑</div>
+                <div class="mtx-c is-x"
+                     data-t-en="The only exception: it requires a stamp in the file"
+                     data-t-pl="Jedyny wyjątek: wymaga pieczątki w pliku"
+                     title="The only exception: it requires a stamp in the file">⚑</div>
                 <div class="mtx-c is-w">✎</div><div class="mtx-c"></div>
               </div>
               <div class="mtx-row" style="--i:9">
-                <div class="mtx-r"><code>/forge-presentation</code><i>deck + karty moderacyjne</i></div>
+                <div class="mtx-r"><code>/forge-presentation</code><i class="i18n" lang="en">deck + facilitation cards</i><i class="i18n" lang="pl">deck + karty moderacyjne</i></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c"></div><div class="mtx-c"></div><div class="mtx-c"></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-w">✎</div>
               </div>
               <div class="mtx-row" style="--i:10">
-                <div class="mtx-r"><code>/forge-overviewer</code><i>meta-recenzent · zero prawa
-                  zapisu</i></div>
+                <div class="mtx-r"><code>/forge-overviewer</code><i class="i18n" lang="en">meta-reviewer · zero write rights</i><i class="i18n" lang="pl">meta-recenzent · zero prawa zapisu</i></div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
                 <div class="mtx-c is-r">👁</div><div class="mtx-c is-r">👁</div>
@@ -1204,12 +1769,22 @@
                 <div class="mtx-c is-r">👁</div>
               </div>
 
-              <div class="mtx-owner">Status każdego z tych plików przekręca trener. Żadnej z tych
+              <div class="mtx-owner i18n" lang="en">The trainer flips the status of every one of these
+                files. No agent approves any of these columns on its own.</div>
+              <div class="mtx-owner i18n" lang="pl">Status każdego z tych plików przekręca trener. Żadnej z tych
                 kolumn agent nie zatwierdza sam.</div>
             </div>
           </div>
 
-          <p class="mtx-legend">
+          <p class="mtx-legend i18n" lang="en">
+            <span><b>✎</b> creates it and owns it</span>
+            <span><b>👁</b> reads</span>
+            <span><b>⚑</b> the only exception in the whole system: <code>/forge-theme</code> adds a
+              <code>theme:</code> field to someone else's file - and must leave a
+              <code>boundary-override</code> stamp in it, with a date and a reason</span>
+            <span>empty = <b>no write rights</b></span>
+          </p>
+          <p class="mtx-legend i18n" lang="pl">
             <span><b>✎</b> tworzy i jest właścicielem</span>
             <span><b>👁</b> czyta</span>
             <span><b>⚑</b> jedyny wyjątek w całym systemie: <code>/forge-theme</code> dopisuje pole
@@ -1219,7 +1794,44 @@
           </p>
         </div>
 
-        <div class="lenses">
+        <div class="lenses i18n" lang="en">
+          <div class="lens">
+            <h4>🤖 Agent architecture</h4>
+            <ul>
+              <li><b>Eight phases, 0-7</b>: initialisation → needs analysis → content selection →
+                  Bloom objectives → client proposal → 4MAT high-level → low-level plan → theme →
+                  presentation</li>
+              <li><b><code>/forge-pm</code> as the session router</b> - it reads the training's state,
+                  tells you where you are, and delegates to the right specialist</li>
+              <li><b>15 specialists</b> in the pipeline, each responsible for one artifact
+                  <i>(19 <code>forge-*</code> skills on disk: the router, the meta-reviewer, two outside
+                  the pipeline, and those fifteen)</i></li>
+              <li><b><code>/forge-overviewer</code> - the meta-reviewer</b>, called automatically after
+                  every phase. It reads without write rights and returns a verdict:
+                  <b>APPROVED / CONDITIONAL / BLOCK</b></li>
+              <li><b><code>/retro</code> feeds the reviewer</b>: recurring mistakes land in
+                  <code>repeat-findings.md</code>, which <code>/forge-overviewer</code> then uses -
+                  the line learns from its own errors</li>
+            </ul>
+          </div>
+          <div class="lens">
+            <h4>📋 Method and rules</h4>
+            <ul>
+              <li><b>4MAT</b> (Engage → Share → Practice → Perform) + <b>Bloom's taxonomy</b> -
+                  not decoration, but the skeleton every artifact stands on</li>
+              <li><b>The library is the source of truth</b>: trainings live in <code>04_TRAININGS/</code>,
+                  and the repo contains <b>agents and nothing else</b>. No skill duplicates paths</li>
+              <li><b>Two output tracks:</b> a finished HTML deck, or input for Canva AI - depending on
+                  what the client actually uses</li>
+              <li><b>Gates between phases:</b> phase N+1 does not start until N has a green verdict and
+                  a status flipped by the trainer's own hand</li>
+              <li>Off the line: a quiz generator for the training platform, and summary posts for
+                  trainings already delivered</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="lenses i18n" lang="pl">
           <div class="lens">
             <h4>🤖 Architektura agentowa</h4>
             <ul>
@@ -1266,11 +1878,30 @@
   </div>
 </section>
 
-<!-- ============ UCZCIWE GRANICE ============ -->
+<!-- ============ UCZCIWE GRANICE ============
+     "03 - ZAKRES" -> "PODSTAWY / FOUNDATIONS" (Aleksander, 2026-07-17). Jego uwaga byla taka, ze cala
+     sekcja "wydaje sie byc stricte pod jedna oferte". Po przejrzeniu wiersz po wierszu: pod jedna
+     oferte byl DOKLADNIE JEDEN fragment - caveat "Czego nie mam: Microsoft 365 Copilota", napisany
+     pod rekrutacje AI Hero (grep: M365 wystepuje tylko w plikach tej aplikacji). Zostal wyciety.
+
+     Reszta zostaje i to jest swiadoma decyzja przeciw pierwszemu odruchowi:
+       - "Dostep do kodu" odpowiada na pytanie, ktore zada KAZDY rekruter ("czemu repo sa prywatne?")
+         i zamienia je w dowod, jak traktuje cudze dane. To nie jest tailoring, to dowod.
+       - "Modele i narzedzia" niesie zdanie o Gemini, o ktore ZACZEPIA SIE regula `cv-vs-portfolio`
+         w _system/tools/cv-lint.js. Wyciecie go rozbroiloby sensor po cichu - lint dalej bylby
+         zielony, bo nie mialby czego porownywac.
+     Nazwa "ZAKRES" byla tym, co najmocniej pachnialo jedna oferta; to ona poszla, nie tresc. -->
 <section>
   <div class="wrap">
-    <div class="sec-head">
-      <span class="sec-num">03 - ZAKRES</span>
+    <div class="sec-head i18n" lang="en">
+      <span class="sec-num">03 - FOUNDATIONS</span>
+      <h2>What this stands on</h2>
+      <p>
+        Three things you will ask about on the first call anyway. They may as well be on the page.
+      </p>
+    </div>
+    <div class="sec-head i18n" lang="pl">
+      <span class="sec-num">03 - PODSTAWY</span>
       <h2>Na czym to stoi</h2>
       <p>
         Trzy rzeczy, o które i tak zapytacie na pierwszej rozmowie. Niech będą na stronie.
@@ -1278,7 +1909,50 @@
     </div>
 
     <div class="honest">
-      <dl>
+      <dl class="i18n" lang="en">
+        <div class="row">
+          <dt>Scale</dt>
+          <dd>
+            <b>Agents in specialised roles</b> - some of them I wrote from scratch - in a formal
+            pipeline with gates · <b>a governed knowledge vault</b> in which documents are densely
+            linked and navigable · <b>CI sensors that watch whether the rules really do load</b> ·
+            <b>AI wired into my own CI/CD loop</b>, not sitting next to it.
+          </dd>
+        </div>
+        <div class="row">
+          <dt>Models and tools</dt>
+          <dd>
+            <!-- Zdanie o Gemini jest ZACZEPEM dla reguly `cv-vs-portfolio` w cv-lint.js (wzorzec:
+                 (ucze|teach|shipped|oddalem)[^.]{0,60}Gemini). Jesli je przepiszesz, sprawdz regule -
+                 sensor, ktory stracil zaczep, nie krzyczy: robi sie zielony. -->
+            I build on <b>Claude Code and OpenAI</b> - and I <b>also teach on Gemini</b>: a Gem that
+            walks a management board from a blank page to a finished SWOT, and a whole client workshop
+            built on <b>Google Antigravity + Gemini</b>, where the participants drove six agents
+            themselves.
+            <b>GitHub Copilot sits inside my loop as a PR reviewer</b> - a skill of my own pulls its
+            review comments, classifies them <code>must-fix</code> / <code>discuss</code> /
+            <code>nit</code> and implements the first kind, under a rule that <b>forbids taking the
+            bot's claim on faith</b>: if it cites a configuration, go and check the configuration.
+            That is how <b>PR&nbsp;#47</b> came out - Copilot claimed, with total confidence, that a
+            linter rule was enforced; in the actual file it was not there at all.
+          </dd>
+        </div>
+        <div class="row">
+          <dt>Code access</dt>
+          <dd>
+            <!-- "MOST", nie "all" - patrz komentarz w wersji PL nizej. Friendsheet-App,
+                 Weselna_familiada i MonitoringWordPress sa PUBLIC, a stopka linkuje ten profil
+                 GitHub. "The repositories are private" obala sie tu jednym klillnieciem. -->
+            Most of the repositories are private: some belong to organisations, some hold real people's
+            personal data. <b>I will not publish them to make an impression in a recruitment
+            process</b> - and that, in itself, is the answer to the question of how I treat other
+            people's data. <b>I will walk you through any of them live, screen shared</b>, in as much
+            detail as you want: the code, the backlog, the PR history, the agent rules.
+          </dd>
+        </div>
+      </dl>
+
+      <dl class="i18n" lang="pl">
         <div class="row">
           <dt>Skala</dt>
           <dd>
@@ -1291,6 +1965,17 @@
         <div class="row">
           <dt>Modele i narzędzia</dt>
           <dd>
+            <!-- CAVEAT O M365 COPILOCIE WYCIETY 2026-07-17 (decyzja Aleksandra). Bylo tu:
+                 "Czego nie mam: Microsoft 365 Copilota w rekach uzytkownikow biznesowych. To inny
+                 produkt niz GitHub Copilot - ta sama marka, inna publicznosc - i przebiegu na nim
+                 nie mam."
+                 Powod wyciecia: to byl caveat napisany pod JEDNA rekrutacje (AI Hero), na strone,
+                 ktora ma sluzyc szerzej i wisiec jako link przy CV. Na ogolnym portfolio odpowiadal
+                 na pytanie, ktorego czytelnik nie zadal - patrz `caveat-needs-a-real-channel`.
+                 UWAGA: sama luka NIE zniknela i jest prawdziwa (0 plikow, sprawdzone). Jesli
+                 M365 Copilot jest srodkiem ciezkosci konkretnej oferty, caveat wraca do CV/maila
+                 dla TEJ oferty - tam, gdzie ktos o niego pyta. Nie doklejaj go tu z powrotem
+                 "dla uczciwosci": uczciwosc ma adres. -->
             Buduję na <b>Claude Code i OpenAI</b> - a <b>uczę również na Gemini</b>: Gem, który prowadzi
             zarząd od pustej kartki do gotowego SWOT-a, i cały warsztat klienta zbudowany na
             <b>Google Antigravity + Gemini</b>, gdzie uczestnicy sami operowali sześcioma agentami.
@@ -1300,10 +1985,6 @@
             na wiarę</b>: jeśli powołuje się na konfigurację, sprawdź konfigurację. Tak wyszedł
             <b>PR&nbsp;#47</b> - Copilot twierdził z pełnym przekonaniem, że reguła lintera jest
             egzekwowana; w realnym pliku nie było jej wcale.
-            <br><br>
-            <b>Czego nie mam:</b> <b>Microsoft 365 Copilota</b> w rękach użytkowników biznesowych.
-            To <i>inny produkt</i> niż GitHub Copilot - ta sama marka, inna publiczność - i przebiegu
-            na nim nie mam. Warsztat się przenosi; nazwa produktu nie jest tym samym co narzędzie.
           </dd>
         </div>
         <div class="row">
@@ -1329,7 +2010,11 @@
 <!-- ============ STOPKA ============ -->
 <footer>
   <div class="wrap">
-    <div class="sec-head" style="margin-bottom:24px">
+    <div class="sec-head i18n" lang="en" style="margin-bottom:24px">
+      <span class="sec-num">04 - CONTACT</span>
+      <h2>Aleksander Ginalski</h2>
+    </div>
+    <div class="sec-head i18n" lang="pl" style="margin-bottom:24px">
       <span class="sec-num">04 - KONTAKT</span>
       <h2>Aleksander Ginalski</h2>
     </div>
@@ -1339,13 +2024,71 @@
       <span>in <a href="https://pl.linkedin.com/in/aleksander-ginalski-55287b6b">linkedin.com/in/aleksander-ginalski</a></span>
       <span>⌖ Katowice, PL</span>
     </div>
-    <p class="foot-note">
+    <p class="foot-note i18n" lang="en">
+      Every number on this page I will show you live, in the repository, if you ask.
+    </p>
+    <p class="foot-note i18n" lang="pl">
       Każdą liczbę na tej stronie pokażę na żywo, w repozytorium, jeśli ktoś poprosi.
     </p>
   </div>
 </footer>
 
 <script>
+/* PRZELACZNIK JEZYKA. Cala widocznosc tekstu robi CSS po `data-l` na <html> - skrypt tylko
+   przestawia ten jeden atrybut. Do zrobienia zostaja mu wylacznie rzeczy, ktorych CSS nie
+   dosiegnie, bo nie sa elementami:
+     - <title> w zakladce,
+     - `title` / `aria-label` na przyciskach i komorkach (atrybuty, nie tresc),
+     - `lang` na <html>, zeby czytnik ekranu i sprawdzanie pisowni wiedzialy, co czytaja,
+     - `aria-pressed` na przyciskach przelacznika.
+   Bez skryptu strona nadal dziala i jest po angielsku - `data-l="en"` stoi w HTML.               */
+(function () {
+  var TITLE = {
+    en: 'Aleksander Ginalski - portfolio: what I build with AI',
+    pl: 'Aleksander Ginalski - portfolio: co buduję z AI'
+  };
+  var root = document.documentElement;
+  var btns = document.querySelectorAll('.lang button');
+
+  function apply(l) {
+    root.setAttribute('data-l', l);
+    root.setAttribute('lang', l);
+    document.title = TITLE[l];
+
+    /* Kazdy element z para data-t-* dostaje swoj tekst atrybutowy. Selektor jest OGOLNY, a nie
+       `.dgm-replay`: przyciski odtwarzania i komorka wyjatku w macierzy Forge to dzis dwa rozne
+       miejsca z tym samym problemem, a trzecie dojdzie. Wpisanie klasy na sztywno oznaczaloby, ze
+       nowy element z data-t-* po cichu zostaje po angielsku - i nikt tego nie zauwazy, bo to
+       podpowiedz pod kursorem.                                                                    */
+    var attrs = document.querySelectorAll('[data-t-' + l + ']');
+    Array.prototype.forEach.call(attrs, function (el) {
+      var t = el.getAttribute('data-t-' + l);
+      if (!t) return;
+      el.setAttribute('title', t);
+      /* aria-label tylko tam, gdzie juz byl: dopisanie go elementowi, ktory go nie mial, zmienia
+         to, co slyszy czytnik ekranu, a nie o to tu chodzi. */
+      if (el.hasAttribute('aria-label')) el.setAttribute('aria-label', t);
+    });
+
+    Array.prototype.forEach.call(btns, function (b) {
+      b.setAttribute('aria-pressed', String(b.value === l));
+    });
+
+    try { localStorage.setItem('ag-lang', l); } catch (e) { /* patrz skrypt na gorze strony:
+      brak pamieci nie moze wywrocic przelaczania. Jezyk zmieni sie normalnie, po prostu nie
+      przetrwa odswiezenia. */ }
+  }
+
+  Array.prototype.forEach.call(btns, function (b) {
+    b.addEventListener('click', function () { apply(b.value); });
+  });
+
+  /* Stan poczatkowy: skrypt na gorze strony juz ustawil `data-l` z localStorage (zeby nie bylo
+     mignieca). Wolamy apply() na tej wlasnie wartosci, zeby dociagnac reszte - tytul, atrybuty,
+     aria-pressed - ktore tamten minimalny skrypt swiadomie pomija.                               */
+  apply(root.getAttribute('data-l') === 'pl' ? 'pl' : 'en');
+})();
+
 /* KAZDY diagram (.dgm): animuje sie RAZ, gdy pierwszy raz wjedzie w kadr, i zostaje w stanie
    docelowym. Przycisk odtwarza od nowa. Zero zaleznosci - strona nadal otwiera sie offline.
 
